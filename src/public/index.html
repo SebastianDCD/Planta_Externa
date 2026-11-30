@@ -160,44 +160,48 @@
           </div>
         </section>
 
-        <section id="materials-section" hidden>
-          <h2>Inventario de materiales</h2>
+<section id="materials-section" hidden>
+  <h2>Inventario de materiales</h2>
 
-          <div class="card">
-            <label for="materials-phase-select"
-              >Consultar materiales por fase</label
-            >
+  <div class="card">
+    <label for="materials-phase-select">
+      Consultar materiales por fase
+    </label>
 
-            <select id="materials-phase-select">
-              <option value="">Selecciona una fase</option>
-            </select>
-          </div>
+    <select id="materials-phase-select">
+      <option value="">Selecciona una fase</option>
+    </select>
+  </div>
 
-          <div id="phase-materials-container"></div>
+  <div class="progress-summary">
+    <article class="card">
+      <h3>Tipos de materiales</h3>
+      <p id="materials-count">0</p>
+    </article>
 
-          <div class="progress-summary">
-            <article class="card">
-              <h3>Materiales registrados</h3>
-              <p id="materials-count">0</p>
-            </article>
+    <article class="card">
+      <h3 id="materials-locations-label">Tendidos contemplados</h3>
+      <p id="materials-naps">0</p>
+    </article>
+  </div>
 
-            <article class="card">
-              <h3>NAP contempladas</h3>
-              <p id="materials-naps">0</p>
-            </article>
-          </div>
+  <div id="phase-materials-container">
+    <div class="card">
+      <p>Selecciona una fase para consultar sus materiales.</p>
+    </div>
+  </div>
 
-          <div class="card">
-            <h3>Concentrado de materiales</h3>
+  <div class="card">
+    <h3>Concentrado de materiales</h3>
 
-            <div id="materials-container">
-              <p>Cargando materiales...</p>
-            </div>
-          </div>
-        </section>
+    <div id="materials-container">
+      <p>Selecciona una fase para consultar el concentrado.</p>
+    </div>
+  </div>
+</section>
 
         <section id="phases-section" class="phases-section" hidden>
-          <h2>Fases del proyecto</h2>
+          <h2>Grupos de NAP</h2>
           <div id="phases-container"></div>
         </section>
 
@@ -214,10 +218,10 @@
         </section>
 
         <section id="phase-detail" hidden>
-          <button id="back-button">← Volver a las fases</button>
+          <button id="back-button">← Volver a los grupos</button>
 
           <header class="phase-detail-header">
-            <h2 id="detail-title">Fase 01</h2>
+            <h2 id="detail-title">Grupo 1N01</h2>
             <p id="detail-status"></p>
           </header>
 
@@ -227,7 +231,7 @@
           </div>
 
           <div class="card progress-card">
-            <h3>Avance de construcción de la fase</h3>
+            <h3>Avance de construcción del grupo</h3>
 
             <div class="progress-info">
               <span id="completed-count">0 de 8 NAP terminadas</span>
@@ -239,7 +243,7 @@
             </div>
           </div>
 
-          <h3>NAP de la fase</h3>
+          <h3>NAP del grupo</h3>
 
           <div id="naps-container"></div>
         </section>
@@ -253,6 +257,27 @@
         <div id="completion-details"></div>
 
         <button id="close-modal">Cerrar</button>
+      </div>
+    </div>
+
+    <div id="opening-modal" class="modal" hidden aria-hidden="true">
+      <div class="modal-content opening-modal-content" role="dialog" aria-modal="true" aria-labelledby="opening-modal-title">
+        <button type="button" id="close-opening-modal" class="opening-modal-close" aria-label="Cerrar">×</button>
+        <h2 id="opening-modal-title">Registrar apertura</h2>
+        <p id="opening-modal-subtitle" class="opening-modal-subtitle"></p>
+        <form id="opening-modal-form" class="opening-modal-form">
+          <label for="opening-date-input">Fecha de apertura</label>
+          <input id="opening-date-input" name="opening_date" type="date" required>
+
+          <label for="opening-power-input">Potencia óptica (dBm)</label>
+          <input id="opening-power-input" name="opening_power" type="number" step="0.01" min="-100" max="10" placeholder="-23.45" required>
+
+          <div class="opening-modal-actions">
+            <button type="button" id="cancel-opening-modal">Cancelar</button>
+            <button type="submit" id="save-opening-modal">Registrar apertura</button>
+          </div>
+          <p id="opening-modal-error" class="opening-modal-error" role="alert" hidden></p>
+        </form>
       </div>
     </div>
 

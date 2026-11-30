@@ -1921,3 +1921,440 @@ body {
         flex-direction: column;
     }
 }
+
+
+/* =========================================
+   INVENTARIO DE MATERIALES
+   Rediseño visual exclusivo
+========================================= */
+
+#materials-section > h2 {
+    font-size: 21px;
+    color: #203534;
+    margin-bottom: 18px;
+}
+
+/* Selector de fase */
+
+#materials-section > .card:first-of-type {
+    padding: 16px 22px;
+    margin-bottom: 14px;
+}
+
+#materials-section #materials-phase-select {
+    min-width: 230px;
+    padding: 9px 12px;
+    border: 1px solid #C7D7D0;
+    border-radius: 8px;
+    background: white;
+    color: #203534;
+    font-size: 14px;
+}
+
+/* Indicadores */
+
+#materials-section .progress-summary {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+    margin: 14px 0 20px;
+}
+
+#materials-section .progress-summary .card {
+    padding: 16px 20px;
+    border-top: 3px solid #347B75;
+}
+
+#materials-section .progress-summary .card h3 {
+    font-size: 12px;
+    margin-bottom: 5px;
+}
+
+#materials-section .progress-summary .card p {
+    font-size: 24px;
+    font-weight: 700;
+    margin: 0;
+}
+
+/* Distribución de tarjetas */
+
+#phase-materials-container {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    align-items: start;
+}
+
+/* Tarjetas principales: tendidos y grupos */
+
+#phase-materials-container > .card {
+    padding: 18px;
+    min-width: 0;
+    border-top: 3px solid #347B75;
+}
+
+#phase-materials-container > .card > h3 {
+    color: #203534;
+    font-size: 17px;
+    margin-bottom: 14px;
+}
+
+/* Grupos que contienen tarjetas NAP */
+
+#phase-materials-container > .card:has(> .card) {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    background: #F5F8F6;
+}
+
+#phase-materials-container > .card:has(> .card) > h3 {
+    grid-column: 1 / -1;
+    margin-bottom: 2px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid #DCE7E2;
+}
+
+/* Tarjetas individuales de NAP */
+
+#phase-materials-container > .card > .card {
+    min-width: 0;
+    padding: 15px;
+    margin: 0;
+    border-radius: 10px;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.035);
+}
+
+#phase-materials-container > .card > .card h4 {
+    color: #203534;
+    font-size: 16px;
+    margin-bottom: 10px;
+}
+
+/* Metros y estado */
+
+#phase-materials-container > .card > .card p {
+    display: inline-block;
+    width: auto;
+    max-width: 100%;
+    margin: 0 5px 10px 0;
+    padding: 6px 9px;
+    border-radius: 6px;
+    background: #EEF4F0;
+    color: #526A65;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.4;
+}
+
+#phase-materials-container > .card > .card p strong {
+    color: #347B75;
+}
+
+/* Tablas */
+
+#phase-materials-container table,
+#materials-container table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 8px;
+}
+
+#phase-materials-container th,
+#phase-materials-container td,
+#materials-container th,
+#materials-container td {
+    padding: 9px 10px;
+    text-align: left;
+    border-bottom: 1px solid #DCE7E2;
+    font-size: 13px;
+    line-height: 1.4;
+}
+
+#phase-materials-container th,
+#materials-container th {
+    color: #718781;
+    font-size: 11px;
+    font-weight: 700;
+    background: #F5F8F6;
+}
+
+#phase-materials-container td,
+#materials-container td {
+    color: #344C49;
+}
+
+#phase-materials-container tr:last-child td,
+#materials-container tr:last-child td {
+    border-bottom: none;
+}
+
+/* Concentrado general de la fase */
+
+#materials-section > .card:last-child {
+    padding: 20px;
+    margin-top: 20px;
+}
+
+#materials-section > .card:last-child > h3 {
+    color: #203534;
+    font-size: 17px;
+    margin-bottom: 12px;
+}
+
+#materials-container .table-responsive,
+#phase-materials-container .table-responsive {
+    width: 100%;
+    overflow-x: auto;
+}
+
+/* Adaptación a pantallas medianas */
+
+@media (max-width: 1100px) {
+    #phase-materials-container > .card:has(> .card) {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+/* Adaptación móvil */
+
+@media (max-width: 700px) {
+    #phase-materials-container {
+        grid-template-columns: 1fr;
+    }
+
+    #phase-materials-container > .card:has(> .card) {
+        grid-template-columns: 1fr;
+    }
+
+    #materials-section .progress-summary {
+        gap: 10px;
+    }
+
+    #materials-section .progress-summary .card {
+        padding: 13px;
+    }
+
+    #materials-section #materials-phase-select {
+        width: 100%;
+        margin-top: 8px;
+    }
+
+    #phase-materials-container > .card,
+    #materials-section > .card:last-child {
+        padding: 15px;
+    }
+}
+
+
+/* =========================================
+   INVENTARIO: TARJETAS DE TENDIDOS
+   Fases 1, 2 y 3
+========================================= */
+
+#phase-materials-container > .card:not(:has(> .card)) {
+    padding: 18px;
+    border-top: 3px solid #347B75;
+}
+
+#phase-materials-container > .card:not(:has(> .card)) > h3 {
+    color: #203534;
+    font-size: 17px;
+    margin-bottom: 12px;
+}
+
+/* Estado e hilos como etiquetas compactas */
+
+#phase-materials-container > .card:not(:has(> .card)) > p {
+    display: inline-block;
+    width: auto;
+    max-width: 100%;
+    margin: 0 6px 12px 0;
+    padding: 6px 10px;
+    border-radius: 7px;
+    background: #EEF4F0;
+    color: #526A65;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.4;
+}
+
+#phase-materials-container > .card:not(:has(> .card)) > p strong {
+    color: #347B75;
+}
+
+/* Tabla de materiales del tendido */
+
+#phase-materials-container > .card:not(:has(> .card)) table {
+    margin-top: 4px;
+}
+
+#phase-materials-container > .card:not(:has(> .card)) th {
+    background: #F5F8F6;
+}
+
+@media (max-width: 700px) {
+    #phase-materials-container > .card:not(:has(> .card)) {
+        padding: 15px;
+    }
+}
+
+
+/* =========================================
+   REGISTRO DE NAP: GRUPOS Y MODAL DE APERTURA
+========================================= */
+
+#phases-section > h2 {
+  margin-bottom: 20px;
+}
+
+#phases-container .phase-card h3 {
+  color: #203534;
+  font-size: 20px;
+  letter-spacing: 0.2px;
+}
+
+#phases-container .phase-card {
+  cursor: pointer;
+}
+
+#phase-detail .opening-info {
+  min-width: 220px;
+}
+
+#phase-detail .opening-recorded {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  color: #526A65;
+  font-size: 13px;
+}
+
+#phase-detail .opening-recorded strong {
+  color: #203534;
+}
+
+#phase-detail .opening-modal-trigger {
+  justify-self: end;
+  min-width: 180px;
+}
+
+.opening-modal-content {
+  position: relative;
+  max-width: 460px;
+  text-align: left;
+  padding: 30px;
+}
+
+.opening-modal-content h2 {
+  margin: 0 34px 6px 0;
+  color: #203534;
+  font-size: 22px;
+}
+
+.opening-modal-subtitle {
+  margin: 0 0 22px;
+  color: #718781;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.opening-modal-close {
+  position: absolute;
+  top: 13px;
+  right: 16px;
+  border: 0;
+  background: transparent;
+  color: #718781;
+  font-size: 28px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.opening-modal-form {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 9px;
+}
+
+.opening-modal-form label {
+  margin-top: 7px;
+  color: #526A65;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.opening-modal-form input {
+  width: 100%;
+  padding: 11px 12px;
+  border: 1px solid #C7D7D0;
+  border-radius: 8px;
+  background: #fff;
+  color: #203534;
+  font: inherit;
+}
+
+.opening-modal-form input:focus {
+  outline: 2px solid #B7D4CB;
+  border-color: #347B75;
+}
+
+.opening-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.opening-modal-actions button {
+  border: 0;
+  border-radius: 8px;
+  padding: 11px 16px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+#cancel-opening-modal {
+  background: #EEF4F0;
+  color: #526A65;
+}
+
+#save-opening-modal {
+  background: #347B75;
+  color: #fff;
+}
+
+#save-opening-modal:hover:not(:disabled) {
+  background: #28645F;
+}
+
+#save-opening-modal:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.opening-modal-error {
+  margin: 8px 0 0;
+  padding: 10px 12px;
+  border: 1px solid #fecaca;
+  border-radius: 8px;
+  background: #fef2f2;
+  color: #b91c1c;
+  font-size: 13px;
+}
+
+@media (max-width: 600px) {
+  .opening-modal-content {
+    padding: 24px 18px;
+  }
+
+  .opening-modal-actions {
+    flex-direction: column-reverse;
+  }
+
+  .opening-modal-actions button {
+    width: 100%;
+  }
+}

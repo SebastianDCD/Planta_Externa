@@ -55,6 +55,200 @@ router.get("/construction-phases", (req, res) => {
   });
 });
 
+// Consultar inventario de materiales de una fase constructiva
+router.get("/construction-phases/:phaseId/material-inventory", (req, res) => {
+  const phaseId = Number(req.params.phaseId);
+
+  if (!Number.isInteger(phaseId) || phaseId <= 0) {
+    return res.status(400).json({
+      success: false,
+      message: "ID de fase inválido."
+    });
+  }
+
+  const phase = db.prepare(`
+    SELECT id, project_id, number, name, status
+    FROM construction_phases
+    WHERE id = ?
+  `).get(phaseId);
+
+  if (!phase) {
+    return res.status(404).json({
+      success: false,
+      message: "No se encontró la fase."
+    });
+  }
+
+  const totals = new Map();
+  let itemsCount = 0;
+  let locationsCount = 0;
+
+  const addMaterialToTotals = (material) => {
+    // NULL significa que todavía no se ha capturado una cantidad.
+    if (
+      material.actual_quantity === null ||
+      material.actual_quantity === undefined
+    ) {
+      return;
+    }
+
+    const name = String(material.name || "").trim();
+    const unit = String(material.unit || "").trim();
+
+    if (!name) return;
+
+    const key = `${name}|||${unit}`;
+    const current = totals.get(key);
+
+    if (current) {
+      current.actual_quantity += material.actual_quantity;
+    } else {
+      totals.set(key, {
+        name,
+        actual_quantity: material.actual_quantity,
+        unit
+      });
+    }
+  };
+
+  // Fases 1, 2 y 3: materiales registrados por tendido.
+  if (phase.number <= 3) {
+    const runs = db.prepare(`
+      SELECT
+        id,
+        name,
+        strand_count,
+        status,
+        completed_at
+      FROM fiber_runs
+      WHERE construction_phase_id = ?
+      ORDER BY id
+    `).all(phaseId);
+
+    const getMaterials = db.prepare(`
+      SELECT
+        id,
+        name,
+        initial_quantity,
+        actual_quantity,
+        unit
+      FROM fiber_run_materials
+      WHERE fiber_run_id = ?
+      ORDER BY id
+    `);
+
+    const data = runs.map((run) => {
+      const materials = getMaterials.all(run.id);
+
+      materials.forEach(addMaterialToTotals);
+
+      return {
+        ...run,
+        materials
+      };
+    });
+
+    locationsCount = data.length;
+    itemsCount = totals.size;
+
+    return res.json({
+      success: true,
+      phase,
+      phase_type: "FIBER_RUNS",
+      location_label: "Tendidos",
+      summary: {
+        material_types: itemsCount,
+        locations_count: locationsCount
+      },
+      materials: Array.from(totals.values()).sort((a, b) =>
+        a.name.localeCompare(b.name, "es")
+      ),
+      data
+    });
+  }
+
+  // Fases 4, 5 y 6: materiales registrados por NAP.
+  const groups = db.prepare(`
+    SELECT
+      p.id,
+      p.name,
+      p.display_code
+    FROM construction_phase_groups cpg
+    JOIN phases p ON p.id = cpg.phase_id
+    WHERE cpg.construction_phase_id = ?
+    ORDER BY cpg.sort_order ASC, p.id ASC
+  `).all(phaseId);
+
+  const getNaps = db.prepare(`
+    SELECT
+      n.id,
+      n.number,
+      n.meters,
+      n.construction_status,
+      ndr.n8n_status,
+      ndr.completed_at AS distribution_completed_at
+    FROM naps n
+    LEFT JOIN nap_distribution_reports ndr
+      ON ndr.nap_id = n.id
+    WHERE n.phase_id = ?
+    ORDER BY n.number
+  `);
+
+  const getMaterials = db.prepare(`
+    SELECT
+      dm.id,
+      c.name,
+      c.unit,
+      dm.initial_quantity,
+      dm.actual_quantity
+    FROM nap_distribution_materials dm
+    JOIN nap_distribution_material_catalog c
+      ON c.id = dm.catalog_id
+    WHERE dm.nap_id = ?
+    ORDER BY c.id
+  `);
+
+  const data = groups.map((group) => {
+    const naps = getNaps.all(group.id).map((nap) => {
+      const materials = getMaterials.all(nap.id);
+
+      materials.forEach(addMaterialToTotals);
+
+      return {
+        ...nap,
+        materials
+      };
+    });
+
+    return {
+      ...group,
+      naps
+    };
+  });
+
+  locationsCount = data.reduce(
+    (total, group) => total + group.naps.length,
+    0
+  );
+
+  itemsCount = totals.size;
+
+  res.json({
+    success: true,
+    phase,
+    phase_type: "NAP_DISTRIBUTION",
+    location_label: "NAP",
+    summary: {
+      material_types: itemsCount,
+      locations_count: locationsCount
+    },
+    materials: Array.from(totals.values()).sort((a, b) =>
+      a.name.localeCompare(b.name, "es")
+    ),
+    data
+  });
+});
+
 // Consultar los tendidos y materiales de una fase
 router.get("/construction-phases/:phaseId/runs", (req, res) => {
   const phaseId = Number(req.params.phaseId);

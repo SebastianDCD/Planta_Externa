@@ -20,6 +20,16 @@ const completionModal = document.getElementById("completion-modal");
 const completionDetails = document.getElementById("completion-details");
 const closeModalButton = document.getElementById("close-modal");
 
+const openingModal = document.getElementById("opening-modal");
+const openingModalForm = document.getElementById("opening-modal-form");
+const openingModalTitle = document.getElementById("opening-modal-title");
+const openingModalSubtitle = document.getElementById("opening-modal-subtitle");
+const openingModalError = document.getElementById("opening-modal-error");
+const openingDateInput = document.getElementById("opening-date-input");
+const openingPowerInput = document.getElementById("opening-power-input");
+const saveOpeningModalButton = document.getElementById("save-opening-modal");
+let openingModalContext = null;
+
 const tendidosSection = document.getElementById("tendidos-section");
 const constructionPhaseSelect = document.getElementById(
   "construction-phase-select",
@@ -103,6 +113,7 @@ function showNapSendToast(success) {
 
 
 function navigateTo(section) {
+  if (!openingModal.hidden) closeOpeningModal();
   tendidosSection.hidden = section !== "tendidos";
   console.log("Navegando a:", section);
   // Ocultar el detalle de una fase
@@ -121,7 +132,7 @@ function navigateTo(section) {
   // Actualizar el título
   const titles = {
     dashboard: "Panel principal",
-    phases: "Fases del proyecto",
+    phases: "Registro de NAP",
     progress: "Avance general del proyecto",
     materials: "Inventario de materiales",
     tendidos: "Construcción de tendidos",
@@ -182,163 +193,342 @@ function showCompletionModal(data, reminder) {
   completionModal.hidden = false;
 }
 
-async function loadMaterials() {
-  try {
-    materialsContainer.innerHTML = "<p>Cargando materiales...</p>";
+function escapeMaterialHTML(value) {
+  return String(value ?? "").replace(/[&<>"']/g, (character) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  })[character]);
+}
 
-    const response = await fetch(`/api/materials?project_id=${activeProjectId}`);
+function formatMaterialQuantity(quantity) {
+  if (quantity === null || quantity === undefined) {
+    return "Sin captura";
+  }
+
+  return Number(quantity).toLocaleString("es-MX", {
+    maximumFractionDigits: 2
+  });
+}
+
+
+// Cargar las seis fases constructivas para el inventario.
+async function loadMaterials() {
+  const phaseSelect = document.getElementById("materials-phase-select");
+  const detailContainer = document.getElementById("phase-materials-container");
+
+  try {
+    phaseSelect.innerHTML = '<option value="">Cargando fases...</option>';
+
+    document.getElementById("materials-count").textContent = "0";
+    document.getElementById("materials-naps").textContent = "0";
+
+    document.getElementById("materials-locations-label").textContent =
+      "Tendidos contemplados";
+
+    detailContainer.innerHTML = `
+      <div class="card">
+        <p>Selecciona una fase para consultar sus materiales.</p>
+      </div>
+    `;
+
+    materialsContainer.innerHTML = `
+      <p>Selecciona una fase para consultar el concentrado.</p>
+    `;
+
+    const response = await fetch(
+      `/api/construction-phases?project_id=${activeProjectId}`
+    );
+
     const result = await response.json();
 
-    if (!result.success) {
-      throw new Error("No se pudieron cargar los materiales.");
+    if (!response.ok || !result.success) {
+      throw new Error("No se pudieron cargar las fases constructivas.");
     }
 
-    const materials = result.data;
-
-    const phaseSelect = document.getElementById("materials-phase-select");
-
-    const phasesResponse = await fetch(`/api/phases?project_id=${activeProjectId}`);
-    const phasesResult = await phasesResponse.json();
-
-    if (!phasesResult.success) {
-      throw new Error("No se pudieron cargar las fases.");
-    }
+    const phases = result.data || [];
 
     phaseSelect.innerHTML = `
-  <option value="">Selecciona una fase</option>
-  ${phasesResult.data
-    .map(
-      (phase) => `
-    <option value="${phase.id}">${phase.name}</option>
-  `,
-    )
-    .join("")}
-`;
+      <option value="">Selecciona una fase</option>
+      ${phases.map((phase) => {
+        const label = phase.number <= 3
+          ? `Fase ${phase.number} (${phase.completed_runs}/${phase.total_runs} tendidos)`
+          : `Fase ${phase.number} (Distribución NAP)`;
 
-    document.getElementById("materials-count").textContent = materials.length;
-
-    document.getElementById("materials-naps").textContent =
-      materials.length > 0 ? materials[0].nap_count : 0;
-
-    materialsContainer.innerHTML = `
-      <table>
-        <thead>
-          <tr>
-            <th>Material</th>
-            <th>Cantidad total</th>
-            <th>Unidad</th>
-            <th>NAP</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${materials
-            .map(
-              (material) => `
-            <tr>
-              <td>${material.name}</td>
-              <td>${Number(material.total_quantity).toLocaleString("es-MX")}</td>
-              <td>${material.unit}</td>
-              <td>${material.nap_count}</td>
-            </tr>
-          `,
-            )
-            .join("")}
-        </tbody>
-      </table>
+        return `
+          <option value="${phase.id}">
+            ${escapeMaterialHTML(label)}
+          </option>
+        `;
+      }).join("")}
     `;
+
+    if (phases.length === 0) {
+      detailContainer.innerHTML = `
+        <div class="card">
+          <p>Este proyecto todavía no tiene fases constructivas.</p>
+        </div>
+      `;
+    }
+
   } catch (error) {
-    console.error("Error al cargar materiales:", error);
+    console.error("Error al cargar fases del inventario:", error);
+
+    phaseSelect.innerHTML = `
+      <option value="">No fue posible cargar las fases</option>
+    `;
+
+    detailContainer.innerHTML = `
+      <div class="card">
+        <p>No fue posible cargar las fases constructivas.</p>
+      </div>
+    `;
 
     materialsContainer.innerHTML = `
-      <p>No fue posible cargar los materiales.</p>
+      <p>No fue posible cargar el inventario.</p>
     `;
   }
 }
 
-async function loadPhaseMaterials(phaseId) {
-  const container = document.getElementById("phase-materials-container");
 
-  container.innerHTML = "<p>Cargando materiales de la fase...</p>";
+// Consultar y mostrar el inventario de una fase seleccionada.
+async function loadPhaseMaterials(phaseId) {
+  const detailContainer = document.getElementById("phase-materials-container");
+  const locationsLabel = document.getElementById("materials-locations-label");
+
+  detailContainer.innerHTML = `
+    <div class="card">
+      <p>Consultando materiales de la fase...</p>
+    </div>
+  `;
+
+  materialsContainer.innerHTML = "<p>Calculando concentrado...</p>";
 
   try {
-    const response = await fetch(`/api/phases/${phaseId}/materials`);
+    const response = await fetch(
+      `/api/construction-phases/${phaseId}/material-inventory`
+    );
+
     const result = await response.json();
 
-    if (!result.success) {
-      throw new Error("No se pudieron consultar los materiales.");
+    if (!response.ok || !result.success) {
+      throw new Error("No se pudieron consultar los materiales de la fase.");
     }
 
-    if (result.data.length === 0) {
-      container.innerHTML = `
-        <div class="card">
-          <p>Esta fase aún no tiene materiales registrados.</p>
-        </div>
+    const isFiberRunPhase = result.phase_type === "FIBER_RUNS";
+
+    document.getElementById("materials-count").textContent =
+      result.summary.material_types;
+
+    document.getElementById("materials-naps").textContent =
+      result.summary.locations_count;
+
+    locationsLabel.textContent = isFiberRunPhase
+      ? "Tendidos contemplados"
+      : "NAP contempladas";
+
+    // Concentrado de materiales de la fase.
+    if (!result.materials || result.materials.length === 0) {
+      materialsContainer.innerHTML = `
+        <p>Esta fase todavía no tiene cantidades de materiales registradas.</p>
       `;
-      return;
-    }
-
-    const groupedMaterials = result.data.reduce((groups, item) => {
-      if (!groups[item.nap]) {
-        groups[item.nap] = [];
-      }
-
-      groups[item.nap].push(item);
-      return groups;
-    }, {});
-
-    container.innerHTML = Object.entries(groupedMaterials)
-      .map(
-        ([nap, materials]) => `
-        <article class="card">
-          <h3>NAP ${nap}</h3>
-
+    } else {
+      materialsContainer.innerHTML = `
+        <div class="table-responsive">
           <table>
             <thead>
               <tr>
                 <th>Material</th>
-                <th>Cantidad</th>
+                <th>Cantidad total</th>
                 <th>Unidad</th>
               </tr>
             </thead>
 
             <tbody>
-              ${materials
-                .map(
-                  (material) => `
+              ${result.materials.map((material) => `
                 <tr>
-                  <td>${material.material}</td>
-                  <td>${material.quantity}</td>
-                  <td>${material.unit}</td>
+                  <td>${escapeMaterialHTML(material.name)}</td>
+                  <td>
+                    ${formatMaterialQuantity(material.actual_quantity)}
+                  </td>
+                  <td>${escapeMaterialHTML(material.unit)}</td>
                 </tr>
-              `,
-                )
-                .join("")}
+              `).join("")}
             </tbody>
           </table>
+        </div>
+      `;
+    }
+
+    // Detalle individual de tendidos.
+    if (isFiberRunPhase) {
+      if (!result.data || result.data.length === 0) {
+        detailContainer.innerHTML = `
+          <div class="card">
+            <p>Esta fase todavía no tiene tendidos registrados.</p>
+          </div>
+        `;
+        return;
+      }
+
+      detailContainer.innerHTML = result.data.map((run) => `
+        <article class="card">
+          <h3>${escapeMaterialHTML(run.name)}</h3>
+
+          <p>
+            <strong>Estado:</strong>
+            ${escapeMaterialHTML(run.status)}
+          </p>
+
+          <p>
+            <strong>Hilos:</strong>
+            ${formatMaterialQuantity(run.strand_count)}
+          </p>
+
+          ${
+            run.materials.length === 0
+              ? "<p>Este tendido todavía no tiene materiales registrados.</p>"
+              : `
+                <div class="table-responsive">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Material</th>
+                        <th>Cantidad real</th>
+                        <th>Unidad</th>
+                      </tr>
+                    </thead>
+
+                    <tbody>
+                      ${run.materials.map((material) => `
+                        <tr>
+                          <td>${escapeMaterialHTML(material.name)}</td>
+                          <td>
+                            ${formatMaterialQuantity(material.actual_quantity)}
+                          </td>
+                          <td>${escapeMaterialHTML(material.unit)}</td>
+                        </tr>
+                      `).join("")}
+                    </tbody>
+                  </table>
+                </div>
+              `
+          }
         </article>
-      `,
-      )
-      .join("");
+      `).join("");
+
+      return;
+    }
+
+    // Detalle de distribución por grupo y NAP.
+    if (!result.data || result.data.length === 0) {
+      detailContainer.innerHTML = `
+        <div class="card">
+          <p>Esta fase todavía no tiene grupos de distribución registrados.</p>
+        </div>
+      `;
+      return;
+    }
+
+    detailContainer.innerHTML = result.data.map((group) => `
+      <article class="card">
+        <h3>
+          ${escapeMaterialHTML(group.display_code || group.name)}
+        </h3>
+
+        ${
+          !group.naps || group.naps.length === 0
+            ? "<p>Este grupo todavía no tiene NAP registradas.</p>"
+            : group.naps.map((nap) => `
+              <div class="card">
+                <h4>NAP ${formatMaterialQuantity(nap.number)}</h4>
+
+                <p>
+                  <strong>Metros:</strong>
+                  ${formatMaterialQuantity(nap.meters)}
+                </p>
+
+                <p>
+                  <strong>Estado:</strong>
+                  ${escapeMaterialHTML(nap.construction_status || "Sin estado")}
+                </p>
+
+                ${
+                  nap.materials.length === 0
+                    ? "<p>Esta NAP todavía no tiene materiales registrados.</p>"
+                    : `
+                      <div class="table-responsive">
+                        <table>
+                          <thead>
+                            <tr>
+                              <th>Material</th>
+                              <th>Cantidad real</th>
+                              <th>Unidad</th>
+                            </tr>
+                          </thead>
+
+                          <tbody>
+                            ${nap.materials.map((material) => `
+                              <tr>
+                                <td>${escapeMaterialHTML(material.name)}</td>
+                                <td>
+                                  ${formatMaterialQuantity(material.actual_quantity)}
+                                </td>
+                                <td>${escapeMaterialHTML(material.unit)}</td>
+                              </tr>
+                            `).join("")}
+                          </tbody>
+                        </table>
+                      </div>
+                    `
+                }
+              </div>
+            `).join("")
+        }
+      </article>
+    `).join("");
+
   } catch (error) {
     console.error("Error al cargar materiales por fase:", error);
-    container.innerHTML = `
+
+    detailContainer.innerHTML = `
       <div class="card">
         <p>No fue posible cargar los materiales de esta fase.</p>
       </div>
     `;
+
+    materialsContainer.innerHTML = `
+      <p>No fue posible cargar el concentrado de materiales.</p>
+    `;
   }
 }
 
+
+// Cambiar el inventario cuando se selecciona otra fase.
 const materialsPhaseSelect = document.getElementById("materials-phase-select");
 
 materialsPhaseSelect.addEventListener("change", () => {
   const phaseId = materialsPhaseSelect.value;
 
-  const container = document.getElementById("phase-materials-container");
-
   if (!phaseId) {
-    container.innerHTML =
-      "<p>Selecciona una fase para consultar el desglose.</p>";
+    document.getElementById("materials-count").textContent = "0";
+    document.getElementById("materials-naps").textContent = "0";
+
+    document.getElementById("materials-locations-label").textContent =
+      "Tendidos contemplados";
+
+    document.getElementById("phase-materials-container").innerHTML = `
+      <div class="card">
+        <p>Selecciona una fase para consultar sus materiales.</p>
+      </div>
+    `;
+
+    materialsContainer.innerHTML = `
+      <p>Selecciona una fase para consultar el concentrado.</p>
+    `;
+
     return;
   }
 
@@ -360,7 +550,6 @@ async function loadPhases() {
     const phases = result.data;
 
     document.getElementById("active-project-name").textContent = activeProjectName;
-    document.getElementById("dashboard-phase-total").textContent = phases.length;
     document.getElementById("dashboard-nap-total").textContent = phases.reduce(
       (total, phase) => total + phase.naps.length, 0
     );
@@ -368,7 +557,14 @@ async function loadPhases() {
     renderPhases(phases);
     renderProgress(phases);
     await loadConstructionProgress();
-    renderDashboardProgress(phases);
+
+    const dashboardConstructionPhases =
+      await loadDashboardConstructionProgress();
+
+    document.getElementById("dashboard-phase-total").textContent =
+      dashboardConstructionPhases.length;
+
+    renderDashboardProgress(dashboardConstructionPhases);
 
     const totalMeters = phases.reduce((total, phase) => {
       return (
@@ -390,8 +586,8 @@ async function loadPhases() {
       0,
     );
 
-    const completedPhases = phases.filter((phase) =>
-      phase.naps.some((nap) => nap.construction_status === "TERMINADA"),
+    const completedPhases = dashboardConstructionPhases.filter(
+      (phase) => phase.completed > 0
     ).length;
 
     document.getElementById("total-meters").textContent =
@@ -404,7 +600,7 @@ async function loadPhases() {
       `${completedNaps.length} / ${allNaps.length}`;
 
     document.getElementById("completed-phases").textContent =
-      `${completedPhases} / ${phases.length}`;
+      `${completedPhases} / ${dashboardConstructionPhases.length}`;
 
     return phases;
   } catch (error) {
@@ -412,6 +608,7 @@ async function loadPhases() {
     console.error("Detalle del error:", error.message);
     phasesContainer.textContent = "No se pudieron cargar las fases.";
     alert(error.stack);
+    return null;
   }
 }
 
@@ -451,7 +648,7 @@ function renderPhases(phases) {
       totalNaps === 0 ? 0 : Math.round((completedNaps / totalNaps) * 100);
 
     card.innerHTML = `
-      <h3>${phase.name}</h3>
+      <h3>${phase.display_code || phase.name}</h3>
       <p>${phase.status}</p>
 
       <div class="phase-metrics">
@@ -741,20 +938,18 @@ async function loadConstructionProgress() {
   }
 }
 
-// Mostrar el detalle de una fase
+// Mostrar el detalle de un grupo de NAP.
 function showPhase(phase) {
   phasesSection.hidden = true;
   dashboardCards.hidden = true;
   phaseDetail.hidden = false;
 
-  document.getElementById("detail-title").textContent = phase.name;
-  document.getElementById("detail-status").textContent = phase.status;
+  const groupCode = phase.display_code || phase.name;
+  document.getElementById("detail-title").textContent = `Grupo ${groupCode}`;
+  document.getElementById("detail-status").textContent = phase.status || "";
 
   const phaseMeters = phase.naps.reduce((sum, nap) => {
-    if (nap.meters === null || nap.meters === undefined) {
-      return sum;
-    }
-
+    if (nap.meters === null || nap.meters === undefined) return sum;
     return sum + nap.meters;
   }, 0);
 
@@ -766,164 +961,159 @@ function showPhase(phase) {
   for (let number = 1; number <= 8; number++) {
     const napData = phase.naps.find((nap) => nap.number === number);
 
-    // Si no existe un NAP registrado, mostrar espacio libre
     if (!napData) {
       const emptyNap = document.createElement("article");
       emptyNap.classList.add("nap-row", "nap-empty");
-
       emptyNap.innerHTML = `
-      <strong>NAP ${String(number).padStart(2, "0")}</strong>
-      <span>Espacio disponible</span>
-    `;
-
+        <strong>NAP ${String(number).padStart(2, "0")}</strong>
+        <span>Espacio disponible</span>
+      `;
       napsContainer.appendChild(emptyNap);
       continue;
     }
+
     const nap = document.createElement("article");
     nap.classList.add("nap-row");
 
-    const meterText =
-      napData.meters === null
-        ? "Metraje pendiente"
-        : `${napData.meters.toLocaleString("es-MX")} m`;
+    const meterText = napData.meters === null || napData.meters === undefined
+      ? "Metraje pendiente"
+      : `${napData.meters.toLocaleString("es-MX")} m`;
 
-    const isCompleted = napData.status === "COMPLETED";
-
+    const isOpened = Boolean(napData.opening_date);
     const constructionLabels = {
       EN_PROCESO: "En proceso",
       TERMINADA: "Terminada",
     };
-
-    const isConstructionCompleted = napData.construction_status === "TERMINADA";
-
     const constructionText =
       constructionLabels[napData.construction_status] ?? "Sin definir";
-
-    const installationText = isCompleted
+    const installationText = napData.status === "COMPLETED"
       ? "Instalación completada"
       : "Instalación pendiente";
 
-    const today = new Date();
-
-    const todayLocal = [
-      today.getFullYear(),
-      String(today.getMonth() + 1).padStart(2, "0"),
-      String(today.getDate()).padStart(2, "0"),
-    ].join("-");
-
     nap.innerHTML = `
-  <strong>NAP ${String(napData.number).padStart(2, "0")}</strong>
-
-  <span>${meterText}</span>
-
-  <div class="nap-status-info">
-    <span class="construction-status">
-      Construcción: ${constructionText}
-    </span>
-    <span>${installationText}</span>
-  </div>
-
-  <div class="opening-info">
-    ${
-      napData.opening_date
-        ? `
-          <p>Fecha de apertura: ${napData.opening_date}</p>
-          <p>Potencia inicial: ${napData.opening_power} dBm</p>
-        `
-        : `
-          <form class="opening-form">
-            <strong>Registrar apertura</strong>
-
-            <label>Fecha de apertura</label>
-            <input
-              type="date"
-              name="opening_date"
-              required
-              max="${todayLocal}"
-              value="${todayLocal}"
-            >
-
-            <label>Potencia óptica (dBm)</label>
-            <input
-              type="number"
-              name="opening_power"
-              step="0.01"
-              min="-100"
-              max="10"
-              placeholder="-23.45"
-              required
-            >
-
-            <button class="opening-button">
-              Registrar apertura y terminar construcción
+      <strong>NAP ${String(napData.number).padStart(2, "0")}</strong>
+      <span>${meterText}</span>
+      <div class="nap-status-info">
+        <span class="construction-status">Construcción: ${constructionText}</span>
+        <span>${installationText}</span>
+      </div>
+      <div class="opening-info">
+        ${isOpened
+          ? `
+            <div class="opening-recorded">
+              <span>Fecha de apertura: <strong>${napData.opening_date}</strong></span>
+              <span>Potencia inicial: <strong>${napData.opening_power} dBm</strong></span>
+            </div>
+          `
+          : `
+            <button type="button" class="complete-button opening-modal-trigger">
+              Registrar apertura
             </button>
-          </form>
-        `
-    }
-  </div>
-`;
+          `}
+      </div>
+    `;
 
-    const constructionStatus = nap.querySelector(".construction-status");
-
-    const openingForm = nap.querySelector(".opening-form");
-
-    if (openingForm) {
-      openingForm.addEventListener("submit", async (event) => {
-        event.preventDefault();
-
-        const openingButton = openingForm.querySelector(".opening-button");
-
-        const openingDate = openingForm.elements.opening_date.value;
-        const openingPower = Number(openingForm.elements.opening_power.value);
-
-        openingButton.disabled = true;
-        openingButton.textContent = "Guardando...";
-
-        try {
-          const response = await fetch(
-            `/api/phases/${phase.id}/naps/${napData.number}/opening`,
-            {
-              method: "PATCH",
-              headers: {
-                "Content-Type": "application/json",
-              },
-              body: JSON.stringify({
-                opening_date: openingDate,
-                opening_power: openingPower,
-              }),
-            },
-          );
-
-          const result = await response.json();
-
-          if (!response.ok) {
-            throw new Error(result.message);
-          }
-
-          const updatedPhases = await loadPhases();
-
-          const updatedPhase = updatedPhases.find(
-            (item) => item.id === phase.id,
-          );
-
-          if (updatedPhase) {
-            showPhase(updatedPhase);
-          }
-        } catch (error) {
-          console.error("Error al registrar apertura:", error);
-
-          openingButton.disabled = false;
-          openingButton.textContent = "Reintentar";
-
-          alert(`Error al registrar apertura: ${error.message}`);
-        }
+    const openingTrigger = nap.querySelector(".opening-modal-trigger");
+    if (openingTrigger) {
+      openingTrigger.addEventListener("click", () => {
+        openOpeningModal(phase, napData);
       });
     }
+
     napsContainer.appendChild(nap);
   }
 
   updateProgress(phase);
 }
+
+function getTodayLocalDate() {
+  const today = new Date();
+  return [
+    today.getFullYear(),
+    String(today.getMonth() + 1).padStart(2, "0"),
+    String(today.getDate()).padStart(2, "0"),
+  ].join("-");
+}
+
+function openOpeningModal(phase, napData) {
+  openingModalContext = { phaseId: phase.id, napNumber: napData.number };
+  const groupCode = phase.display_code || phase.name;
+  openingModalTitle.textContent = "Registrar apertura";
+  openingModalSubtitle.textContent = `${groupCode} · NAP ${String(napData.number).padStart(2, "0")}`;
+  openingDateInput.value = getTodayLocalDate();
+  openingDateInput.max = getTodayLocalDate();
+  openingPowerInput.value = "";
+  openingModalError.hidden = true;
+  openingModalError.textContent = "";
+  saveOpeningModalButton.disabled = false;
+  saveOpeningModalButton.textContent = "Registrar apertura";
+  openingModal.hidden = false;
+  openingModal.setAttribute("aria-hidden", "false");
+  window.setTimeout(() => openingDateInput.focus(), 0);
+}
+
+function closeOpeningModal() {
+  openingModal.hidden = true;
+  openingModal.setAttribute("aria-hidden", "true");
+  openingModalContext = null;
+  openingModalForm.reset();
+  openingModalError.hidden = true;
+}
+
+for (const buttonId of ["close-opening-modal", "cancel-opening-modal"]) {
+  document.getElementById(buttonId).addEventListener("click", closeOpeningModal);
+}
+
+openingModal.addEventListener("click", (event) => {
+  if (event.target === openingModal) closeOpeningModal();
+});
+
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && !openingModal.hidden) closeOpeningModal();
+});
+
+openingModalForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (!openingModalContext) return;
+
+  const openingDate = openingDateInput.value;
+  const openingPower = Number(openingPowerInput.value);
+
+  saveOpeningModalButton.disabled = true;
+  saveOpeningModalButton.textContent = "Guardando...";
+  openingModalError.hidden = true;
+
+  try {
+    const { phaseId, napNumber } = openingModalContext;
+    const response = await fetch(
+      `/api/phases/${phaseId}/naps/${napNumber}/opening`,
+      {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          opening_date: openingDate,
+          opening_power: openingPower,
+        }),
+      },
+    );
+
+    const result = await response.json();
+    if (!response.ok || !result.success) {
+      throw new Error(result.message || "No se pudo registrar la apertura.");
+    }
+
+    closeOpeningModal();
+    const updatedPhases = await loadPhases();
+    const updatedPhase = updatedPhases?.find((item) => item.id === phaseId);
+    if (updatedPhase) showPhase(updatedPhase);
+  } catch (error) {
+    console.error("Error al registrar apertura:", error);
+    openingModalError.textContent = error.message;
+    openingModalError.hidden = false;
+    saveOpeningModalButton.disabled = false;
+    saveOpeningModalButton.textContent = "Reintentar";
+  }
+});
 
 // Calcular el avance
 function updateProgress(phase) {
@@ -1591,6 +1781,79 @@ async function loadNapDistribution(phaseId) {
   }
 }
 
+// Obtener el avance de las seis fases reales para el Panel principal.
+async function loadDashboardConstructionProgress() {
+  const container = document.getElementById("dashboard-phase-progress");
+
+  try {
+    const response = await fetch(
+      `/api/construction-phases?project_id=${activeProjectId}`
+    );
+    const result = await response.json();
+
+    if (!response.ok || !result.success) {
+      throw new Error("No se pudieron cargar las fases constructivas.");
+    }
+
+    const phases = result.data || [];
+
+    const progressData = await Promise.all(
+      phases.map(async (phase) => {
+        // Fases 1 a 3: progreso por tendidos completados.
+        if (Number(phase.number) <= 3) {
+          return {
+            ...phase,
+            type: "tendidos",
+            total: Number(phase.total_runs) || 0,
+            completed: Number(phase.completed_runs) || 0
+          };
+        }
+
+        // Fases 4 a 6: progreso por NAP terminadas.
+        const napsResponse = await fetch(
+          `/api/construction-phases/${phase.id}/naps`
+        );
+        const napsResult = await napsResponse.json();
+
+        if (!napsResponse.ok || !napsResult.success) {
+          throw new Error(
+            `No se pudo consultar la distribución NAP de la fase ${phase.number}.`
+          );
+        }
+
+        const naps = (napsResult.data || []).flatMap(
+          (group) => group.naps || []
+        );
+
+        return {
+          ...phase,
+          type: "naps",
+          total: naps.length,
+          completed: naps.filter(
+            (nap) => nap.construction_status === "TERMINADA"
+          ).length
+        };
+      })
+    );
+
+    renderDashboardProgress(progressData);
+    return progressData;
+  } catch (error) {
+    console.error("Error al cargar las fases del Panel principal:", error);
+
+    if (container) {
+      container.innerHTML = `
+        <div class="card">
+          <p>No fue posible cargar el avance de las seis fases.</p>
+        </div>
+      `;
+    }
+
+    return [];
+  }
+}
+
+// Mostrar las seis fases reales en el Panel principal.
 function renderDashboardProgress(phases) {
   const container = document.getElementById("dashboard-phase-progress");
 
@@ -1599,13 +1862,10 @@ function renderDashboardProgress(phases) {
   container.innerHTML = "";
 
   phases.forEach((phase) => {
-    const total = phase.naps.length;
-
-    const completed = phase.naps.filter(
-      (nap) => nap.construction_status === "TERMINADA",
-    ).length;
-
-    const percentage = total === 0 ? 0 : Math.round((completed / total) * 100);
+    const total = Number(phase.total) || 0;
+    const completed = Number(phase.completed) || 0;
+    const percentage =
+      total === 0 ? 0 : Math.round((completed / total) * 100);
 
     const item = document.createElement("div");
     item.className = "dashboard-phase-item";
@@ -1614,10 +1874,11 @@ function renderDashboardProgress(phases) {
     header.className = "dashboard-phase-header";
 
     const name = document.createElement("strong");
-    name.textContent = phase.name;
+    name.textContent = `Fase ${phase.number}`;
 
     const count = document.createElement("span");
-    count.textContent = `${completed} / ${total} NAP · ${percentage}%`;
+    const unitLabel = phase.type === "tendidos" ? "tendidos" : "NAP";
+    count.textContent = `${completed} / ${total} ${unitLabel} · ${percentage}%`;
 
     header.append(name, count);
 
