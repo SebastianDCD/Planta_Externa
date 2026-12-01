@@ -29,6 +29,7 @@
           <a href="#" class="nav-link" data-section="materials"> Materiales </a>
 
           <a href="#" class="nav-link" data-section="history"> Historial </a>
+          <a href="#" class="nav-link" data-section="red-general"> Red General </a>
         </nav>
       </aside>
 
@@ -199,6 +200,63 @@
     </div>
   </div>
 </section>
+
+        <section id="red-general-section" hidden>
+          <div class="red-general-tabs" role="tablist" aria-label="Red General">
+            <button type="button" class="red-tab active" data-red-tab="materials">Material de tendido</button>
+            <button type="button" class="red-tab" data-red-tab="power">Potencia</button>
+          </div>
+          <div id="red-materials-panel">
+            <div class="card red-general-card">
+              <h2>NAP de Red General</h2>
+              <form id="red-nap-form" class="red-form-inline">
+                <label>Nombre de la NAP<input id="red-nap-name" type="text" maxlength="100" placeholder="Ej. NAP CENTRO 01" required /></label>
+                <button type="submit">Crear NAP</button>
+              </form>
+              <label for="red-material-nap">Seleccionar NAP</label>
+              <select id="red-material-nap"><option value="">Selecciona una NAP</option></select>
+            </div>
+            <div class="card red-general-card" id="red-material-entry" hidden>
+              <h2>Registrar materiales utilizados</h2>
+              <form id="red-material-form">
+                <div class="red-form-grid">
+                  <label>Metraje del tendido (m)<input id="red-meters" type="number" min="1" max="1000" step="1" required /></label>
+                  <label>Postes totales<input id="red-poles-total" type="number" min="0" step="1" value="0" required /></label>
+                  <label>Postes flejados<input id="red-poles-strapped" type="number" min="0" step="1" value="0" required /></label>
+                </div>
+                <div class="red-calculations"><span>Carrete automático: <strong id="red-reel-preview">500 m</strong></span><span>Fleje automático: <strong id="red-fleje-preview">0 pzas</strong></span></div>
+                <div class="red-material-grid">
+                  <label>Tensores TotalPlay <input type="number" min="0" step="1" data-red-material="Tensores TotalPlay" value="0" readonly title="Cantidad calculada automáticamente"></label>
+                  <label>Cajas NAP<input type="number" min="0" step="1" data-red-material="Cajas NAP" value="0"></label>
+                  <label>Splitters 1x16<input type="number" min="0" step="1" data-red-material="Splitters 1x16" value="0"></label>
+                  <label>Splitters 1x8<input type="number" min="0" step="1" data-red-material="Splitters 1x8" value="0"></label>
+                  <label>Splitter 1x2<input type="number" min="0" step="1" data-red-material="Splitter 1x2" value="0"></label>
+                  <label>Chamacos<input type="number" min="0" step="1" data-red-material="Chamacos" value="0"></label>
+                  <label>Herrajes tipo D <input type="number" min="0" step="1" data-red-material="Herrajes tipo D" value="0" readonly title="Cantidad calculada automáticamente"></label>
+                  <label>Acero<input type="number" min="0" step="1" data-red-material="Acero" value="0"></label>
+                  <label>Remates de aceros <input type="number" min="0" step="1" data-red-material="Remates de aceros" value="0" readonly title="Cantidad calculada automáticamente"></label>
+                </div>
+                <button type="submit">Guardar movimiento</button>
+                <p id="red-material-message" class="red-form-message" role="status"></p>
+              </form>
+            </div>
+            <div class="card red-general-card"><h2>Historial de movimientos</h2><div id="red-material-history">Selecciona una NAP.</div></div>
+            <div class="card red-general-card"><h2>Concentrado de materiales</h2><div id="red-inventory-summary"></div></div>
+          </div>
+          <div id="red-power-panel" hidden>
+            <div class="card red-general-card">
+              <h2>Registro de potencia</h2>
+              <label for="red-power-nap">Seleccionar NAP</label><select id="red-power-nap"><option value="">Selecciona una NAP</option></select>
+              <form id="red-power-form" class="red-form-inline">
+                <label>Potencia (dBm)<input id="red-power-value" type="number" min="-100" max="10" step="0.01" required /></label>
+                <label>Observaciones<input id="red-power-notes" type="text" maxlength="500" /></label>
+                <button type="submit">Guardar potencia</button>
+              </form>
+              <p id="red-power-message" class="red-form-message" role="status"></p>
+              <div id="red-power-history"></div>
+            </div>
+          </div>
+        </section>
 
         <section id="phases-section" class="phases-section" hidden>
           <h2>Grupos de NAP</h2>

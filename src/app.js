@@ -7,8 +7,10 @@ const db = require("./database");
 const app = express();
 
 const fiberRunsRouter = require("./routes/fiberRuns");
+const redGeneralRouter = require("./routes/redGeneral");
 app.use(express.json());
 app.use("/api", fiberRunsRouter);
+app.use("/api/red-general", redGeneralRouter);
 
 // Middlewares
 app.use(express.json());

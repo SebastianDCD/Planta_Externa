@@ -331,6 +331,17 @@ async function sendConstructionPhaseToN8n(constructionPhaseId) {
 }
 
 // ======================================================
+// RED GENERAL: movimientos independientes de materiales
+// ======================================================
+
+async function sendRedGeneralMovementToN8n(payload) {
+  if (!payload || payload.source !== "planta-externa" || !Array.isArray(payload.materials)) {
+    throw new Error("El movimiento de Red General no tiene un formato válido.");
+  }
+  return await postToN8n(payload);
+}
+
+// ======================================================
 // EXPORTACIONES
 // ======================================================
 
@@ -546,7 +557,6 @@ async function sendNapDistributionToN8n(napId) {
   return await postToN8n(payload);
 }
 
-
 // ======================================================
 // EXPORTACIONES
 // ======================================================
@@ -560,5 +570,6 @@ module.exports = {
   sendFiberRunToN8n,
   buildNapDistributionPayload,
   calculateNapFlejeAllocation,
-  sendNapDistributionToN8n
+  sendNapDistributionToN8n,
+  sendRedGeneralMovementToN8n
 };

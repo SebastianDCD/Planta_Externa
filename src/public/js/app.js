@@ -113,6 +113,8 @@ function showNapSendToast(success) {
 
 
 function navigateTo(section) {
+  const redGeneralSection = document.getElementById("red-general-section");
+  if (redGeneralSection) redGeneralSection.hidden = section !== "red-general";
   if (!openingModal.hidden) closeOpeningModal();
   tendidosSection.hidden = section !== "tendidos";
   console.log("Navegando a:", section);
@@ -136,6 +138,7 @@ function navigateTo(section) {
     progress: "Avance general del proyecto",
     materials: "Inventario de materiales",
     tendidos: "Construcción de tendidos",
+    "red-general": "Red General",
   };
 
   pageTitle.textContent = titles[section];
@@ -157,7 +160,8 @@ navLinks.forEach((link) => {
       section === "phases" ||
       section === "progress" ||
       section === "materials" ||
-      section === "tendidos"
+      section === "tendidos" ||
+      section === "red-general"
     ) {
       navigateTo(section);
 
@@ -166,6 +170,10 @@ navLinks.forEach((link) => {
       }
       if (section === "tendidos") {
         loadConstructionPhases();
+      }
+      if (section === "red-general") {
+        loadRedGeneralNaps();
+        loadRedGeneralInventory();
       }
     }
   });
@@ -1175,8 +1183,15 @@ async function initializeProjects() {
     projectSelect.value = String(initialProject.id);
     activeProjectId = Number(initialProject.id);
     activeProjectName = initialProject.name;
+    setProjectNavigation(activeProjectName);
 
-    await loadPhases();
+    if (activeProjectName === "Red General") {
+      navigateTo("red-general");
+      await loadRedGeneralNaps();
+      await loadRedGeneralInventory();
+    } else {
+      await loadPhases();
+    }
   } catch (error) {
     console.error("Error inicializando proyectos:", error);
     phasesContainer.textContent = error.message;
@@ -1191,6 +1206,7 @@ projectSelect.addEventListener("change", async () => {
 
   activeProjectId = nextProjectId;
   activeProjectName = selected?.textContent || "";
+  setProjectNavigation(activeProjectName);
 
   // Limpiar selecciones y contenido dependiente del proyecto anterior.
   constructionPhaseSelect.innerHTML = '<option value="">Selecciona una fase</option>';
@@ -1199,11 +1215,19 @@ projectSelect.addEventListener("change", async () => {
   document.getElementById("materials-phase-select").innerHTML = '<option value="">Selecciona una fase</option>';
   document.getElementById("phase-materials-container").innerHTML = "";
 
+  if (activeProjectName === "Red General") {
+    navigateTo("red-general");
+    await loadRedGeneralNaps();
+    await loadRedGeneralInventory();
+    return;
+  }
+  navigateTo("dashboard");
   await loadPhases();
 
   const visibleSection = [...navLinks].find((link) => link.classList.contains("active"))?.dataset.section;
   if (visibleSection === "materials") await loadMaterials();
   if (visibleSection === "tendidos") await loadConstructionPhases();
+  if (visibleSection === "red-general") { await loadRedGeneralNaps(); await loadRedGeneralInventory(); }
 });
 
 // Iniciar aplicación
@@ -1906,3 +1930,180 @@ document.querySelectorAll(".dashboard-shortcut").forEach((button) => {
     }
   });
 });
+
+
+// ======================================================
+// RED GENERAL
+// ======================================================
+const redGeneralSection = document.getElementById('red-general-section');
+const redMaterialNapSelect = document.getElementById('red-material-nap');
+const redPowerNapSelect = document.getElementById('red-power-nap');
+const redMaterialEntry = document.getElementById('red-material-entry');
+
+function setProjectNavigation(projectName) {
+  navLinks.forEach(link => {
+    link.hidden = projectName === 'Red General' ? link.dataset.section !== 'red-general' : link.dataset.section === 'red-general';
+  });
+}
+
+function redEscape(value) {
+  return String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+async function redApi(url, options = {}) {
+  const response = await fetch(url, { ...options, headers: { 'Content-Type': 'application/json', ...(options.headers || {}) } });
+  const result = await response.json();
+  if (!response.ok || result.success === false) throw new Error(result.message || 'No se pudo completar la operación.');
+  return result;
+}
+
+async function loadRedGeneralNaps() {
+  try {
+    const result = await redApi('/api/red-general/naps');
+    for (const select of [redMaterialNapSelect, redPowerNapSelect]) {
+      const previous = select.value;
+      select.innerHTML = '<option value="">Selecciona una NAP</option>';
+      result.data.forEach(nap => {
+        const option = document.createElement('option');
+        option.value = nap.id;
+        option.textContent = nap.name;
+        select.appendChild(option);
+      });
+      if ([...select.options].some(option => option.value === previous)) select.value = previous;
+    }
+    await loadRedGeneralHistory();
+  } catch (error) {
+    document.getElementById('red-material-history').textContent = error.message;
+  }
+}
+
+document.getElementById('red-nap-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const input = document.getElementById('red-nap-name');
+  try {
+    await redApi('/api/red-general/naps', { method: 'POST', body: JSON.stringify({ name: input.value }) });
+    input.value = '';
+    await loadRedGeneralNaps();
+    document.getElementById('red-material-message').textContent = 'NAP creada correctamente.';
+  } catch (error) { document.getElementById('red-material-message').textContent = error.message; }
+});
+
+function updateRedCalculations() {
+  const meters = Number(document.getElementById('red-meters').value || 0);
+  const totalPoles = Number(document.getElementById('red-poles-total').value || 0);
+  const strapped = Number(document.getElementById('red-poles-strapped').value || 0);
+  const aceroInput = document.querySelector('[data-red-material="Acero"]');
+  const acero = Number(aceroInput?.value || 0);
+
+  document.getElementById('red-reel-preview').textContent = meters > 500 ? '1000 m' : '500 m';
+  document.getElementById('red-fleje-preview').textContent = `${Math.ceil(strapped * 1.5 / 30)} pzas`;
+
+  const automatic = {
+    'Tensores TotalPlay': totalPoles * 2,
+    'Herrajes tipo D': strapped * 2,
+    'Remates de aceros': acero * 2
+  };
+  Object.entries(automatic).forEach(([name, quantity]) => {
+    const input = document.querySelector(`[data-red-material="${name}"]`);
+    if (input) input.value = String(quantity);
+  });
+}
+['red-meters','red-poles-total','red-poles-strapped'].forEach(id => {
+  document.getElementById(id).addEventListener('input', updateRedCalculations);
+});
+document.querySelector('[data-red-material="Acero"]').addEventListener('input', updateRedCalculations);
+redMaterialNapSelect.addEventListener('change', async () => {
+  redMaterialEntry.hidden = !redMaterialNapSelect.value;
+  await loadRedGeneralHistory();
+});
+redPowerNapSelect.addEventListener('change', loadRedGeneralPowerHistory);
+
+document.querySelectorAll('[data-red-tab]').forEach(button => button.addEventListener('click', () => {
+  document.querySelectorAll('[data-red-tab]').forEach(tab => tab.classList.toggle('active', tab === button));
+  const materials = button.dataset.redTab === 'materials';
+  document.getElementById('red-materials-panel').hidden = !materials;
+  document.getElementById('red-power-panel').hidden = materials;
+}));
+
+document.getElementById('red-material-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const message = document.getElementById('red-material-message');
+  const materials = {};
+  document.querySelectorAll('[data-red-material]').forEach(input => { materials[input.dataset.redMaterial] = Number(input.value || 0); });
+  const body = {
+    meters: Number(document.getElementById('red-meters').value),
+    poles_total: Number(document.getElementById('red-poles-total').value),
+    poles_strapped: Number(document.getElementById('red-poles-strapped').value),
+    materials
+  };
+  try {
+    const result = await redApi(`/api/red-general/naps/${redMaterialNapSelect.value}/material-movements`, { method: 'POST', body: JSON.stringify(body) });
+    message.textContent = result.message || 'Movimiento guardado correctamente.';
+    document.getElementById('red-material-form').reset();
+    updateRedCalculations();
+    await loadRedGeneralHistory();
+    await loadRedGeneralInventory();
+  } catch (error) { message.textContent = error.message; }
+});
+
+async function loadRedGeneralHistory() {
+  const napId = redMaterialNapSelect.value;
+  const container = document.getElementById('red-material-history');
+  if (!napId) { container.textContent = 'Selecciona una NAP para consultar sus movimientos.'; return; }
+  try {
+    const result = await redApi(`/api/red-general/naps/${napId}/history`);
+    if (!result.movements.length) { container.textContent = 'Todavía no hay movimientos registrados.'; return; }
+    container.innerHTML = result.movements.map(movement => `
+      <article class="red-history-item"><div><strong>Movimiento #${movement.id}</strong><small>${redEscape(movement.created_at)} · ${movement.meters} m de tendido</small></div>
+      <span class="red-status ${movement.n8n_status.toLowerCase()}">${
+        movement.n8n_status === 'SENT' ? 'Enviado a n8n' :
+        movement.n8n_status === 'ERROR' ? 'Error de envío' : 'Pendiente de envío'
+      }</span>
+      <ul>${movement.materials.map(item => `<li>${redEscape(item.name || item.ItemName)}: <strong>${item.actual_quantity ?? item.cantidad}</strong> ${redEscape(item.unit || '')}</li>`).join('')}</ul>
+      <button type="button" data-red-retry="${movement.id}" data-nap="${napId}">${
+        movement.n8n_status === 'SENT' ? 'Reenviar a n8n' :
+        movement.n8n_status === 'ERROR' ? 'Reintentar envío' : 'Enviar a n8n'
+      }</button></article>`).join('');
+    container.querySelectorAll('[data-red-retry]').forEach(button => button.addEventListener('click', async () => {
+      const movement = result.movements.find(item => String(item.id) === button.dataset.redRetry);
+      if (movement?.n8n_status === 'SENT' && !confirm('Este movimiento ya fue enviado. ¿Deseas reenviar el mismo movimiento a n8n? Esto generará un nuevo envío, pero no creará otro movimiento en el historial.')) return;
+      button.disabled = true;
+      try {
+        await redApi(`/api/red-general/naps/${button.dataset.nap}/material-movements/${button.dataset.redRetry}/retry`, { method: 'POST', body: '{}' });
+        await loadRedGeneralHistory();
+      } catch (error) {
+        alert(error.message);
+        button.disabled = false;
+      }
+    }));
+  } catch (error) { container.textContent = error.message; }
+}
+
+async function loadRedGeneralInventory() {
+  const container = document.getElementById('red-inventory-summary');
+  try {
+    const result = await redApi('/api/red-general/inventory');
+    container.innerHTML = result.data.length ? `<div class="red-inventory-grid">${result.data.map(item => `<div><span>${redEscape(item.name)}</span><strong>${item.quantity} ${redEscape(item.unit || '')}</strong></div>`).join('')}</div>` : 'Todavía no hay materiales registrados.';
+  } catch (error) { container.textContent = error.message; }
+}
+
+document.getElementById('red-power-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const message = document.getElementById('red-power-message');
+  try {
+    await redApi(`/api/red-general/naps/${redPowerNapSelect.value}/power-readings`, { method: 'POST', body: JSON.stringify({ power_dbm: Number(document.getElementById('red-power-value').value), notes: document.getElementById('red-power-notes').value }) });
+    message.textContent = 'Medición de potencia guardada.';
+    event.target.reset();
+    await loadRedGeneralPowerHistory();
+  } catch (error) { message.textContent = error.message; }
+});
+
+async function loadRedGeneralPowerHistory() {
+  const napId = redPowerNapSelect.value;
+  const container = document.getElementById('red-power-history');
+  if (!napId) { container.textContent = 'Selecciona una NAP para consultar sus mediciones.'; return; }
+  try {
+    const result = await redApi(`/api/red-general/naps/${napId}/history`);
+    container.innerHTML = result.readings.length ? `<h3>Historial de potencia</h3><div class="red-inventory-grid">${result.readings.map(row => `<div><span>${redEscape(row.measured_at)} ${row.notes ? '· '+redEscape(row.notes) : ''}</span><strong>${row.power_dbm} dBm</strong></div>`).join('')}</div>` : 'No hay mediciones registradas.';
+  } catch (error) { container.textContent = error.message; }
+}
